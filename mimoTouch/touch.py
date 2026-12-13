@@ -184,14 +184,14 @@ class DiscreteTouch(Touch):
         Returns:
             int: The number of sensors added to this body.
         """
-        body_id = env_utils.get_body_id(env.model, body_id=body_id, body_name=body_name)
+        body_id = env_utils.get_body_id(self.env.model, body_id=body_id, body_name=body_name)
 
         n_sensors = 0
 
-        for geom_id in env_utils.get_geoms_for_body(env.model, body_id):
-            g_body_id = env.model.geom(geom_id).bodyid.item()
-            contype = env.model.geom(geom_id).contype.item()
-            conaffinity = env.model.geom(geom_id).conaffinity.item()
+        for geom_id in env_utils.get_geoms_for_body(self.env.model, body_id):
+            g_body_id = self.env.model.geom(geom_id).bodyid.item()
+            contype = self.env.model.geom(geom_id).contype.item()
+            conaffinity = self.env.model.geom(geom_id).conaffinity.item()
             # Add a geom if it belongs to body and has collisions enabled (at least potentially)
             if g_body_id == body_id and (contype > 0 or conaffinity > 0):
                 n_sensors += self.add_geom(geom_id=geom_id, scale=scale)
@@ -212,9 +212,9 @@ class DiscreteTouch(Touch):
         Returns:
             int: The number of sensors added to this geom.
         """
-        geom_id = env_utils.get_geom_id(env.model, geom_id=geom_id, geom_name=geom_name)
+        geom_id = env_utils.get_geom_id(self.env.model, geom_id=geom_id, geom_name=geom_name)
 
-        if env.model.geom(geom_id).contype.item() == 0 and env.model.geom(geom_id).conaffinity.item() == 0:
+        if self.env.model.geom(geom_id).contype.item() == 0 and self.env.model.geom(geom_id).conaffinity.item() == 0:
             raise RuntimeWarning("Added sensors to geom with collisions disabled!")
         return self._add_sensorpoints(geom_id, scale)
 
@@ -277,8 +277,8 @@ class DiscreteTouch(Touch):
         # Add sensor points for the given geom using given resolution
         # Returns the number of sensor points added
         # Also set the maximum size of the geom, for plotting purposes
-        geom_type = env.model.geom(geom_id).type.item()
-        size = env.model.geom(geom_id).size
+        geom_type = self.env.model.geom(geom_id).type.item()
+        size = self.env.model.geom(geom_id).size
         limit = 1
         if geom_type == mujoco.mjtGeom.mjGEOM_BOX:
             limit = np.max(size)
@@ -299,7 +299,7 @@ class DiscreteTouch(Touch):
         elif geom_type == mujoco.mjtGeom.mjGEOM_ELLIPSOID:
             raise NotImplementedError("Ellipsoids currently not implemented")
         elif geom_type == mujoco.mjtGeom.mjGEOM_MESH:
-            size = env.model.geom(geom_id).rbound
+            size = self.env.model.geom(geom_id).rbound
             limit = size
             points = spread_points_sphere(scale, size)
         else:
@@ -389,7 +389,7 @@ class DiscreteTouch(Touch):
         Returns:
             np.ndarray: An array with the position of the contact.
         """
-        return self.data.contact[contact_id].pos
+        return self.env.data.contact[contact_id].pos
 
     def get_contact_position_relative(self, contact_id, geom_id):
         """ Get the position of a contact in the coordinate frame of a geom.
@@ -404,8 +404,8 @@ class DiscreteTouch(Touch):
         Returns:
             np.ndarray: An array with the position of the contact.
         """
-        body_pos = env_utils.world_pos_to_geom(self.data, self.get_contact_position_world(contact_id), geom_id)
-        contact = self.data.contact[contact_id]
+        body_pos = env_utils.world_pos_to_geom(self.env.data, self.get_contact_position_world(contact_id), geom_id)
+        contact = self.env.data.contact[contact_id]
         if contact.dist < 0:
             # Have to correct contact position towards surface of our body.
             # Note that distance is negative for intersecting geoms and the normal vector points into the sensing geom.
@@ -428,11 +428,11 @@ class DiscreteTouch(Touch):
         Returns:
             Tuple[plt.Figure, plt.Axes]: A tuple (fig, ax) with the pyplot figure and axis objects.
         """
-        geom_id = env_utils.get_geom_id(env.model, geom_id=geom_id, geom_name=geom_name)
+        geom_id = env_utils.get_geom_id(self.env.model, geom_id=geom_id, geom_name=geom_name)
 
         points = self.sensor_positions[geom_id]
         limit = self.plotting_limits[geom_id]
-        title = env.model.geom(geom_id).name
+        title = self.env.model.geom(geom_id).name
         fig, ax = env_utils.plot_points(points, limit=limit, title=title, show=False)
         return fig, ax
 
@@ -448,7 +448,7 @@ class DiscreteTouch(Touch):
         Returns:
             Tuple[plt.Figure, plt.Axes]: A tuple (fig, ax) with the pyplot figure and axis objects.
         """
-        geom_id = env_utils.get_geom_id(env.model, geom_id=geom_id, geom_name=geom_name)
+        geom_id = env_utils.get_geom_id(self.env.model, geom_id=geom_id, geom_name=geom_name)
 
         sensor_points = self.sensor_positions[geom_id]
         force_vectors = self.sensor_outputs[geom_id]
@@ -470,14 +470,14 @@ class DiscreteTouch(Touch):
         """
         points = []
         forces = []
-        for geom_id in env_utils.get_geoms_for_body(env.model, body_id):
-            points_in_body = env_utils.geom_pos_to_body(self.data, self.sensor_positions[geom_id], geom_id, body_id)
+        for geom_id in env_utils.get_geoms_for_body(self.env.model, body_id):
+            points_in_body = env_utils.geom_pos_to_body(self.env.data, self.sensor_positions[geom_id], geom_id, body_id)
             points.append(points_in_body)
             force_vectors = self.sensor_outputs[geom_id] / 100
             if force_vectors.shape[1] == 1:
                 # TODO: Need proper sensor normals, can't do this until trimesh rework
                 raise RuntimeWarning("Plotting of scalar forces not implemented!")
-            body_forces = env_utils.geom_rot_to_body(self.data, force_vectors, geom_id=geom_id, body_id=body_id)
+            body_forces = env_utils.geom_rot_to_body(self.env.data, force_vectors, geom_id=geom_id, body_id=body_id)
             forces.append(body_forces)
         points_t = np.concatenate(points)
         forces_t = np.concatenate(forces)
@@ -496,7 +496,7 @@ class DiscreteTouch(Touch):
         Returns:
             Tuple[plt.Figure, plt.Axes]: A tuple (fig, ax) with the pyplot figure and axis objects.
         """
-        body_id = env_utils.get_body_id(env.model, body_id=body_id, body_name=body_name)
+        body_id = env_utils.get_body_id(self.env.model, body_id=body_id, body_name=body_name)
 
         points, forces = self._get_plot_info_body(body_id)
 
@@ -520,8 +520,8 @@ class DiscreteTouch(Touch):
             np.ndarray: An array with shape (3,) containing the normal force and tangential frictional forces.
         """
         forces = np.zeros(6, dtype=np.float64)
-        mujoco.mj_contactForce(env.model, self.data, contact_id, forces)
-        contact = self.data.contact[contact_id]
+        mujoco.mj_contactForce(self.env.model, self.env.data, contact_id, forces)
+        contact = self.env.data.contact[contact_id]
         if geom_id == contact.geom1:
             forces *= -1  # Convention is that normal points away from geom1
         elif geom_id == contact.geom2:
@@ -540,8 +540,8 @@ class DiscreteTouch(Touch):
         Returns:
             np.ndarray: An array with shape (3,) containing the normal vector.
         """
-        contact = self.data.contact[contact_id]
-        normal_vector = contact.frame[:3]
+        contact = self.env.data.contact[contact_id]
+        normal_vector = contact.frame[:3].copy()  # frame is a view of the simulation data
         if geom_id == contact.geom1:  # Mujoco vectors point away from geom1 by convention
             normal_vector *= -1
         elif geom_id == contact.geom2:
@@ -549,7 +549,7 @@ class DiscreteTouch(Touch):
         else:
             RuntimeError("Mismatch between contact and geom")
         # contact frame is in global coordinate frame, rotate to geom frame
-        normal_vector = rotate_vector(normal_vector, env_utils.get_geom_rotation(self.data, geom_id))
+        normal_vector = rotate_vector(normal_vector, env_utils.get_geom_rotation(self.env.data, geom_id))
         return normal_vector
 
     # =============== Valid touch force functions =====================================
@@ -584,7 +584,7 @@ class DiscreteTouch(Touch):
         Returns:
             np.ndarray: An array with shape (3,) containing the contact force as a vector.
         """
-        contact = self.data.contact[contact_id]
+        contact = self.env.data.contact[contact_id]
         forces = self.get_raw_force(contact_id, geom_id)
         force_rot = np.reshape(contact.frame, (3, 3))
         global_forces = rotate_vector_transpose(forces, force_rot)
@@ -603,7 +603,7 @@ class DiscreteTouch(Touch):
             np.ndarray: An array with shape (3,) containing the contact force as a vector.
         """
         global_forces = self.force_vector_global(contact_id, geom_id)
-        relative_forces = rotate_vector_transpose(global_forces, env_utils.get_geom_rotation(self.data, geom_id))
+        relative_forces = rotate_vector_transpose(global_forces, env_utils.get_geom_rotation(self.env.data, geom_id))
         return relative_forces
 
     # =============== Output functions ================================================
@@ -620,8 +620,8 @@ class DiscreteTouch(Touch):
             List[Tuple[int, int, np.ndarray]]: A list of tuples with contact information.
         """
         contact_tuples = []
-        for i in range(self.data.ncon):
-            contact = self.data.contact[i]
+        for i in range(self.env.data.ncon):
+            contact = self.env.data.contact[i]
             # Do we sense this contact at all
             if self.has_sensors(contact.geom1) or self.has_sensors(contact.geom2):
                 rel_geoms = []
@@ -718,15 +718,16 @@ class DiscreteTouch(Touch):
             force (np.ndarray): The raw force.
         """
         # Get all sensors within distance (distance here is just double the sensor scale)
-        body_id = env.model.geom(geom_id).bodyid.item()
+        body_id = self.env.model.geom(geom_id).bodyid.item()
         scale = self.sensor_scales[body_id]
         nearest_sensors, sensor_distances = self.get_sensors_within_distance(contact_id, geom_id, 2*scale)
 
-        sensor_adjusted_forces = scale_linear(force, sensor_distances, scale=2 * scale)
-        force_total = abs(np.sum(sensor_adjusted_forces[:, 0]))
-
-        factor = abs(force[0] / force_total) if force_total > EPS else 0
-        self.sensor_outputs[body_id][nearest_sensors] += sensor_adjusted_forces * factor
+        # 'normal' is a scalar, the other touch types are vectors
+        force = np.atleast_1d(force)
+        sensor_weights = scale_linear(np.ones(1), sensor_distances, scale=2 * scale)
+        total_weight = np.sum(sensor_weights)
+        if total_weight > EPS:
+            self.sensor_outputs[geom_id][nearest_sensors] += sensor_weights / total_weight * force
 
     def nearest(self, contact_id, geom_id, force):
         """ Response function. Adds the output force directly to the nearest sensor.
@@ -1452,7 +1453,7 @@ class TrimeshTouch(Touch):
             np.ndarray: An array of shape (3,) containing the normal vector.
         """
         contact = self.env.data.contact[contact_id]
-        normal_vector = contact.frame[:3]
+        normal_vector = contact.frame[:3].copy()  # frame is a view of the simulation data
         # Mujoco vectors point away from geom1 by convention
         if contact.geom1 in env_utils.get_geoms_for_body(self.env.model, body_id=body_id):
             normal_vector *= -1
@@ -1644,11 +1645,10 @@ class TrimeshTouch(Touch):
         contact_pos = self.get_contact_position_relative(contact_id=contact_id, body_id=body_id)
         nearest_sensors, sensor_distances = self.get_sensors_within_distance(contact_pos, body_id, search_scale)
 
-        sensor_adjusted_forces = scale_linear(force, sensor_distances, scale=adjustment_scale)
-        force_total = abs(np.sum(sensor_adjusted_forces[:, 0]))
-
-        factor = abs(force[0] / force_total) if force_total > EPS else 0
-        self.sensor_outputs[body_id][nearest_sensors] += sensor_adjusted_forces * factor
+        sensor_weights = scale_linear(np.ones(1), sensor_distances, scale=adjustment_scale)
+        total_weight = np.sum(sensor_weights)
+        if total_weight > EPS:
+            self.sensor_outputs[body_id][nearest_sensors] += sensor_weights / total_weight * force
 
     def nearest(self, contact_id, body_id, force):
         """ Response function. Adds the output force directly to the nearest sensor.
